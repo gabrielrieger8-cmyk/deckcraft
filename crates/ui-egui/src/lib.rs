@@ -74,7 +74,10 @@ pub use panels::thumbs;
 pub use ribbon::qat;
 pub use services::{DownloadFn, HostSaveFn, Inbox, InboxEvent, InboxFile, OpenAsyncFn, PickFn, ReadFn, Services, WriteFn};
 use state::{FilePlace, FilePurpose, ImeDescriptorKey, ImeDestination, ImeTerminalStamp};
-pub use state::{RECENT_MAX, UiState, ViewMode, ZOOM_RANGE};
+pub use state::{
+    HOST_WINDOW, MAC_STYLE_DEFAULT, RECENT_MAX, UiState, ViewMode, WHEEL_ACCELERATION_MAX, WHEEL_SPEED_MAX, WHEEL_SPEED_MIN, WheelPace, ZOOM_RANGE,
+    clamp_glass_opacity, clamp_wheel_acceleration, clamp_wheel_speed,
+};
 
 /// The presentation (and place in it) captured when the request started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +119,21 @@ pub const UI_COMMANDS: &[(&str, &str, Option<&str>, &str)] = &[
     ("view.tab", "Ribbon Tab", None, "{tab}"),
     ("view.collapseRibbon", "Collapse the Ribbon", Some("Cmd+F1"), "{}"),
     ("view.dark", "Dark Mode", None, "{on?: bool}"),
+    ("view.macStyle", "macOS Style Interface", None, "{on?: bool} → {on}"),
+    ("view.macIcons", "macOS Style Icons", None, "{on?: bool} → {on}: outline icons, shown while the macOS style interface is on"),
+    (
+        "view.glassTop",
+        "Translucent Title Area",
+        None,
+        "{on?: bool, opacity?: 40–100 (percent; clamped)} → {on, opacity, active}; `on` shows at the next start, `opacity` at once",
+    ),
+    ("options.wheelSpeed", "Mouse Wheel Speed", None, "{percent: 5–400} (100 = default; clamped) → {percent}"),
+    (
+        "options.wheelAcceleration",
+        "Mouse Wheel Acceleration",
+        None,
+        "{gain: 1–20} (1 = off; clamped) → {gain}; a fast wheel turn scrolls up to `gain` times as far",
+    ),
     ("view.grayscale", "Grayscale", None, "{on?: bool}"),
     ("view.newWindow", "New Window", None, "{on?: bool, slide?: index, delta?: int}"),
     ("show.start", "Slide Show", Some("F5"), "{from?: index, custom?: name}"),
@@ -289,6 +307,16 @@ pub struct SlideApp {
     pub palette: Option<(String, usize)>,
     /// Integrated title bar (macOS traffic lights over our chrome).
     pub integrated_titlebar: bool,
+    /// The window was created with a transparent surface (the desktop shell does that when the
+    /// translucent title area preference is on at start-up): only then can the title area show
+    /// what is behind the window.
+    pub translucent_window: bool,
+    /// How fast the wheel has been turning (the wheel acceleration preference).
+    wheel_pace: WheelPace,
+    /// When a touchpad last scrolled (pixel-precise wheel events), in input time.
+    touch_scrolled: Option<f64>,
+    /// The interface fonts were installed for the macOS style interface (San Francisco first).
+    fonts_mac: bool,
     /// The File tab's full-window view (Backstage). Over a presentation it replaces the ribbon,
     /// slides and status bar until Esc or Back; with nothing open it is the start screen. Opening,
     /// creating or closing a presentation leaves it.
@@ -464,6 +492,8 @@ mod huge_deck_tests;
 mod ime_tests;
 #[cfg(test)]
 mod last_color_tests;
+#[cfg(test)]
+mod mac_glass_tests;
 #[cfg(test)]
 mod presenter_tests;
 #[cfg(test)]

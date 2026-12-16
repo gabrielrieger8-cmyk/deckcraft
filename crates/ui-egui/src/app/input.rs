@@ -1,5 +1,25 @@
 use super::{InputTarget, SlideApp, show};
 
+/// The points egui scrolls for one stepped wheel event before the mouse wheel preferences.
+pub(crate) fn base_line_scroll_speed() -> f32 {
+    egui::InputOptions::default().line_scroll_speed
+}
+
+fn wheel_flick_scale_id() -> egui::Id {
+    egui::Id::unique("deckcraft.wheel_flick_scale")
+}
+
+/// What the smoothed scroll of this pass is multiplied by to read a page flick from it (the
+/// slide show turns a page on one): 1 with the mouse wheel preferences at their defaults and
+/// while a touchpad is scrolling, otherwise what undoes the preferences, so the wheel turns a
+/// page with the same turn at any wheel speed.
+pub(crate) fn wheel_flick_scale(ctx: &egui::Context) -> f32 {
+    ctx.data(|d| d.get_temp::<f32>(wheel_flick_scale_id())).filter(|s| s.is_finite() && *s > 0.0).unwrap_or(1.0)
+}
+
+/// How long after a touchpad's last scroll event the scroll still counts as the touchpad's.
+const TOUCH_SCROLL_LINGER: f64 = 0.5;
+
 impl SlideApp {
     /// What a queued synthetic event is meant for. The control protocol hands out window
     /// coordinates, so a document, slide, view, zoom or canvas-layout change between queueing and
@@ -190,6 +210,38 @@ impl SlideApp {
         ctx.input(|i| i.raw.time == Some(injected_time) && i.events.windows(injected.len()).any(|w| w == injected.as_slice()))
     }
 
+    /// The mouse wheel preferences, applied before egui reads this pass's wheel events: the
+    /// points one stepped wheel event scrolls are the toolkit's own times the wheel speed, times
+    /// the acceleration gain for the wheel's pace. Pixel-precise events (touchpads) do not go
+    /// through the line speed, so they keep their own speed, and what counts whole wheel lines
+    /// (the wheel turning slides) is not changed either.
+    fn pace_wheel(&mut self, ctx: &egui::Context, raw: &egui::RawInput) {
+        let turned: f32 = raw
+            .events
+            .iter()
+            .map(|e| match e {
+                egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta, .. } => delta.x.abs().max(delta.y.abs()),
+                _ => 0.0,
+            })
+            .sum();
+        let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
+        if raw.events.iter().any(|e| matches!(e, egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, .. })) {
+            self.touch_scrolled = Some(now);
+        }
+        self.wheel_pace.turned(now, turned);
+        let gain = crate::WheelPace::gain(self.wheel_pace.lines_per_second(now), f32::from(self.ui.wheel_acceleration));
+        let base = base_line_scroll_speed();
+        let line = base * self.ui.wheel_factor() * gain;
+        if ctx.options(|o| (o.input_options.line_scroll_speed - line).abs() > 0.001) {
+            ctx.options_mut(|o| o.input_options.line_scroll_speed = line);
+        }
+        let touching = self.touch_scrolled.is_some_and(|t| (0.0..=TOUCH_SCROLL_LINGER).contains(&(now - t)));
+        let scale = if touching || line <= 0.0 { 1.0 } else { base / line };
+        if (wheel_flick_scale(ctx) - scale).abs() > 1e-4 {
+            ctx.data_mut(|d| d.insert_temp(wheel_flick_scale_id(), scale));
+        }
+    }
+
     /// Input that belongs to the pass about to run: native dropped files and one synthetic
     /// control-channel batch. The synthetic batch is injected at most once; while it is
     /// unacknowledged, later passes cannot replay it. A document, canvas, focus or modal change
@@ -202,6 +254,7 @@ impl SlideApp {
     /// delivered exactly once in the next real UI pass. `ViewportInfo::visible()` is not a phase
     /// signal: a hidden root still gets a full pass for a screenshot or `RequestPaintWhileHidden`.
     pub fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.pace_wheel(ctx, raw);
         #[cfg(not(target_arch = "wasm32"))]
         for f in std::mem::take(&mut raw.dropped_files) {
             let name = f.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "dropped file".into());

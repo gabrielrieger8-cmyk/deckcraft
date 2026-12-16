@@ -38,7 +38,7 @@ pub(super) fn slide_master(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Table, "Insert\nPlaceholder", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for (l, k) in
                 [("Content", "content"), ("Text", "text"), ("Picture", "picture"), ("Chart", "chart"), ("Table", "table"), ("Media", "media")]
             {
@@ -50,7 +50,7 @@ pub(super) fn slide_master(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Themes, "Themes", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for th in deckcraft_model::theme::builtin_themes() {
                 if ui.button(&th.name).clicked() {
                     run(app, "design.theme", json!({"name": th.name}));
@@ -103,7 +103,7 @@ pub(super) fn notes_master(app: &mut SlideApp, ui: &mut Ui) {
 pub(super) fn handout_master(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let r = big_button(ui, Icon::Layout, &format!("Slides Per\nPage: {}", app.ui.handout_per_page), true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for n in [1u8, 2, 3, 4, 6, 9] {
                 if ui.selectable_label(app.ui.handout_per_page == n, format!("{n} Slide{}", if n == 1 { "" } else { "s" })).clicked() {
                     app.ui.handout_per_page = n;

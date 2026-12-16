@@ -303,7 +303,9 @@ fn handle_wheel_and_swipe(show: &mut Show, f: &Fr, out: &mut Out) {
     let Fr { ctx, doc, now, srect, pointer, .. } = *f;
     // Ctrl+wheel (Cmd+wheel on a Mac) zooms around the pointer, as in PowerPoint (#1286). egui
     // keeps it out of `smooth_scroll_delta`, so it does not also turn the page below.
-    let line_points = ctx.options(|o| o.input_options.line_scroll_speed);
+    // The toolkit's own line step, not the mouse wheel preference's: a touchpad's Ctrl+scroll is
+    // in points and keeps its speed.
+    let line_points = crate::app::base_line_scroll_speed();
     if !show.grid
         && !show.ended
         && show.blank.is_none()
@@ -315,7 +317,7 @@ fn handle_wheel_and_swipe(show: &mut Show, f: &Fr, out: &mut Out) {
     // A trackpad swipe (and the mouse wheel) turns the page. The pen is drawing, so a flick
     // there stays on the slide. Pinch zoom is not a show gesture.
     if !show.pen
-        && let Some(next) = crate::canvas::page_flick(ctx.input(|i| i.smooth_scroll_delta))
+        && let Some(next) = crate::canvas::page_flick(ctx.input(|i| i.smooth_scroll_delta) * crate::app::wheel_flick_scale(ctx))
         && now - show.last_swipe > 0.35
     {
         show.last_swipe = now;

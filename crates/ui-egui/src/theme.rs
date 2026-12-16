@@ -15,6 +15,16 @@ pub enum Brightness {
 #[derive(Clone, Copy, Debug)]
 pub struct Tokens {
     pub dark: bool,
+    /// The macOS style interface preference is on (see [`set_mac_style`]).
+    pub mac: bool,
+    /// The macOS style interface draws its own icons (see [`set_mac_icons`]): one-colour outlines
+    /// in place of DeckCraft's drawings. Never set without [`Tokens::mac`].
+    pub mac_icons: bool,
+    /// The title area is translucent (see [`set_glass`]): [`Tokens::top_fill`] lets the desktop
+    /// behind the window show through.
+    pub glass: bool,
+    /// The alpha of that tint (see [`set_glass`]).
+    pub glass_alpha: u8,
     /// Window background (title bar, tab row, side panes).
     pub chrome: Color32,
     /// The ribbon card and popovers.
@@ -56,6 +66,10 @@ impl Tokens {
     pub fn light() -> Self {
         Tokens {
             dark: false,
+            mac: false,
+            mac_icons: false,
+            glass: false,
+            glass_alpha: 230,
             chrome: Color32::from_rgb(0xF5, 0xF5, 0xF5),
             card: Color32::WHITE,
             card_border: Color32::from_rgb(0xE3, 0xE3, 0xE3),
@@ -88,6 +102,10 @@ impl Tokens {
     pub fn dark() -> Self {
         Tokens {
             dark: true,
+            mac: false,
+            mac_icons: false,
+            glass: false,
+            glass_alpha: 230,
             chrome: Color32::from_rgb(0x26, 0x26, 0x26),
             card: Color32::from_rgb(0x33, 0x33, 0x33),
             card_border: Color32::from_rgb(0x44, 0x44, 0x44),
@@ -124,12 +142,237 @@ impl Tokens {
         }
     }
     pub fn get(ctx: &egui::Context) -> Self {
-        if ctx.global_style().visuals.dark_mode { Self::dark() } else { Self::light() }
+        let t = if ctx.global_style().visuals.dark_mode { Self::dark() } else { Self::light() };
+        let t = if mac_style(ctx) { Tokens { mac_icons: mac_icons(ctx), ..t.with_mac_style() } } else { t };
+        match glass_alpha(ctx) {
+            Some(glass_alpha) => Tokens { glass: true, glass_alpha, ..t },
+            None => t,
+        }
+    }
+
+    /// These tokens with the macOS style interface: menus and pop-ups sit on the window material
+    /// and the lines between the bars are hairlines.
+    pub fn with_mac_style(mut self) -> Tokens {
+        self.mac = true;
+        self.card_border = if self.dark { Color32::from_rgb(0x3C, 0x3C, 0x3C) } else { Color32::from_rgb(0xEA, 0xEA, 0xEA) };
+        self.separator = if self.dark { Color32::from_rgb(0x3E, 0x3E, 0x3E) } else { Color32::from_rgb(0xEA, 0xEA, 0xEA) };
+        self
+    }
+
+    /// The colour of menus and pop-up lists: the card, or in the macOS style interface the window
+    /// material.
+    pub fn menu_bg(&self) -> Color32 {
+        match (self.mac, self.dark) {
+            (false, _) => self.card,
+            (true, true) => Color32::from_rgb(0x2B, 0x2B, 0x2B),
+            (true, false) => Color32::from_rgb(0xF4, 0xF4, 0xF4),
+        }
+    }
+
+    /// The fill of the title bar and of the strip the ribbon tabs and card sit on: the window
+    /// colour, or with the translucent title area a tint of it that lets the desktop behind show
+    /// through.
+    pub fn top_fill(&self) -> Color32 {
+        if !self.glass {
+            return self.chrome;
+        }
+        let [r, g, b, _] = self.chrome.to_array();
+        Color32::from_rgba_unmultiplied(r, g, b, self.glass_alpha)
     }
 }
 
-/// Apply tokens to egui's style.
+/// The translucent title area's opacity in percent when the preference does not say (see
+/// [`set_glass`]): a light veil, most of the window colour.
+pub const GLASS_OPACITY_DEFAULT: u8 = 90;
+/// The least opacity the translucent title area takes: below it the title and the tabs stop
+/// reading over a busy desktop.
+pub const GLASS_OPACITY_MIN: u8 = 40;
+
+fn glass_id() -> egui::Id {
+    egui::Id::unique("deckcraft.glass")
+}
+
+/// The alpha of the translucent title area's tint in this context, when it is translucent (see
+/// [`set_glass`]).
+pub fn glass_alpha(ctx: &egui::Context) -> Option<u8> {
+    ctx.data(|d| d.get_temp::<u8>(glass_id())).filter(|a| *a > 0)
+}
+
+/// Whether the title area is translucent in this context (see [`set_glass`]).
+pub fn glass(ctx: &egui::Context) -> bool {
+    glass_alpha(ctx).is_some()
+}
+
+/// Records the tint of the translucent title area, for [`Tokens::get`]: `Some(opacity)` in
+/// percent when the preference is on and the window has a transparent surface to show through,
+/// `None` when the title area is opaque.
+pub fn set_glass(ctx: &egui::Context, opacity: Option<u8>) {
+    let alpha = glass_alpha_of(opacity).unwrap_or(0);
+    ctx.data_mut(|d| d.insert_temp(glass_id(), alpha));
+}
+
+/// The alpha [`set_glass`] records for `opacity` in percent: `None` for an opaque title area.
+pub fn glass_alpha_of(opacity: Option<u8>) -> Option<u8> {
+    opacity.map(|p| {
+        let p = u32::from(p.clamp(GLASS_OPACITY_MIN, 100));
+        // Never fully clear, and at 100 % fully opaque.
+        ((p * 255 + 50) / 100) as u8
+    })
+}
+
+fn mac_style_id() -> egui::Id {
+    egui::Id::unique("deckcraft.mac_style")
+}
+
+/// Whether the macOS style interface is on in this context (see [`set_mac_style`]).
+pub fn mac_style(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(mac_style_id())).unwrap_or(false)
+}
+
+/// Records the macOS style interface preference, for [`Tokens::get`], [`apply`], the interface
+/// fonts ([`install_fonts_with`]) and the widgets that draw differently with it. Call [`apply`]
+/// after changing it.
+pub fn set_mac_style(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(mac_style_id(), on));
+}
+
+fn mac_icons_id() -> egui::Id {
+    egui::Id::unique("deckcraft.mac_icons")
+}
+
+/// Whether the macOS style interface draws its own icons in this context: the preference (see
+/// [`set_mac_icons`]) and the style itself ([`mac_style`]) are both on. Without it every icon is
+/// DeckCraft's own drawing in its own colours, in either interface style.
+pub fn mac_icons(ctx: &egui::Context) -> bool {
+    mac_style(ctx) && ctx.data(|d| d.get_temp::<bool>(mac_icons_id())).unwrap_or(false)
+}
+
+/// Records the macOS style icons preference, for [`Tokens::get`] and the icon painter. It shows
+/// only while the macOS style interface is on.
+pub fn set_mac_icons(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(mac_icons_id(), on));
+}
+
+/// The highlight of the item under the pointer in a macOS style menu or list, and of the keyboard
+/// focus there: the system blue, the same in both themes.
+pub const MAC_HIGHLIGHT: Color32 = Color32::from_rgb(0x00, 0x88, 0xFF);
+/// Text on [`MAC_HIGHLIGHT`].
+pub const ON_MAC_HIGHLIGHT: Color32 = Color32::WHITE;
+
+/// The style of a macOS style menu or pop-up list, on top of egui's menu style: roomy rows, and
+/// the row under the pointer filled with [`MAC_HIGHLIGHT`] in a rounded bar.
+pub fn mac_menu_style(style: &mut egui::Style) {
+    egui::containers::menu::menu_style(style);
+    style.spacing.button_padding = egui::vec2(9.0, 3.0);
+    style.spacing.item_spacing = egui::vec2(6.0, 1.0);
+    style.spacing.menu_margin = egui::Margin::same(5);
+    let dark = style.visuals.dark_mode;
+    let w = &mut style.visuals.widgets;
+    let radius = CornerRadius::same(5);
+    for state in [&mut w.hovered, &mut w.active, &mut w.open] {
+        state.weak_bg_fill = MAC_HIGHLIGHT;
+        state.bg_fill = MAC_HIGHLIGHT;
+        state.bg_stroke = Stroke::NONE;
+        state.fg_stroke = Stroke::new(1.0, ON_MAC_HIGHLIGHT);
+        state.corner_radius = radius;
+        state.expansion = 0.0;
+    }
+    w.inactive.corner_radius = radius;
+    w.inactive.expansion = 0.0;
+    w.noninteractive.bg_stroke = Stroke::new(1.0, if dark { Color32::from_white_alpha(22) } else { Color32::from_black_alpha(22) });
+    // The interface sets one text colour for everything; on the highlight the text is white, so
+    // a menu's own widgets follow their state's colour instead.
+    style.visuals.override_text_color = None;
+    let ink = if dark { Color32::from_rgb(0xEE, 0xEE, 0xEE) } else { Color32::from_rgb(0x24, 0x24, 0x24) };
+    w.inactive.fg_stroke = Stroke::new(1.0, ink);
+    w.noninteractive.fg_stroke = Stroke::new(1.0, ink);
+    // The chosen entry of a list is marked quietly; the highlight belongs to the pointer.
+    style.visuals.selection.bg_fill = if dark { Color32::from_white_alpha(28) } else { Color32::from_black_alpha(20) };
+    style.visuals.selection.stroke = Stroke::new(1.0, ink);
+}
+
+/// [`mac_menu_style`] when the macOS style interface is on, and egui's own menu style otherwise:
+/// the style of every menu and pop-up list (see [`crate::widgets::menu`]).
+pub fn menu_style_for(ctx: &egui::Context) -> fn(&mut egui::Style) {
+    if mac_style(ctx) { mac_menu_style } else { egui::containers::menu::menu_style }
+}
+
+/// Inside a menu whose pop-up was made by egui itself (a context menu): gives its contents the
+/// macOS style menu look when that interface is on.
+pub fn in_menu(ui: &mut egui::Ui) {
+    if mac_style(ui.ctx()) {
+        mac_menu_style(ui.style_mut());
+    }
+}
+
+/// Whether `ui` draws a row of a macOS style menu: its custom-painted rows then take the
+/// highlight under the pointer (see [`MAC_HIGHLIGHT`]).
+pub fn mac_menu_row(ui: &egui::Ui) -> bool {
+    mac_style(ui.ctx()) && egui::containers::menu::is_in_menu(ui)
+}
+
+/// The macOS style over visuals `v` of a theme: rounder controls and menus, a hairline around
+/// pop-ups with a soft deep shadow, and the system blue for the text selection and focus ring.
+fn mac_visuals(v: &mut Visuals, t: &Tokens) {
+    let hairline = if t.dark { Color32::from_white_alpha(38) } else { Color32::from_black_alpha(40) };
+    v.window_fill = t.menu_bg();
+    v.window_stroke = Stroke::new(1.0, hairline);
+    v.window_corner_radius = CornerRadius::same(12);
+    v.menu_corner_radius = CornerRadius::same(9);
+    v.popup_shadow = egui::epaint::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark { 130 } else { 60 }) };
+    v.window_shadow = egui::epaint::Shadow { offset: [0, 14], blur: 40, spread: 0, color: Color32::from_black_alpha(if t.dark { 150 } else { 70 }) };
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.corner_radius = CornerRadius::same(6);
+    }
+    // The lines between the title bar, ribbon and slide area: quiet, as hairlines are.
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, t.separator);
+    v.selection.bg_fill = if t.dark { Color32::from_rgb(0x1F, 0x4F, 0x80) } else { Color32::from_rgb(0xB5, 0xD7, 0xFF) };
+    v.selection.stroke = Stroke::new(1.5, MAC_HIGHLIGHT);
+}
+
+/// Sets the heading font and returns the one it replaced.
+fn swap_heading_font(ctx: &egui::Context, font: egui::FontId) -> egui::FontId {
+    let before = ctx.global_style().text_styles.get(&egui::TextStyle::Heading).cloned().unwrap_or_else(|| egui::FontId::proportional(18.0));
+    ctx.global_style_mut(|s| {
+        s.text_styles.insert(egui::TextStyle::Heading, font.clone());
+    });
+    before
+}
+
+/// The font size of a dialog's title in the macOS style interface.
+pub const MAC_DIALOG_TITLE: f32 = 13.5;
+
+/// A dialog's title: in the macOS style interface, at the size of a label rather than a heading.
+pub fn dialog_title(ctx: &egui::Context, title: impl Into<String>) -> egui::RichText {
+    let title = egui::RichText::new(title);
+    if mac_style(ctx) { title.font(bold(MAC_DIALOG_TITLE)) } else { title }
+}
+
+/// Lowers the title bar of the window laid out next, in the macOS style interface: egui sizes a
+/// title bar by the heading font, whatever font the title itself has. Returns the heading font to
+/// hand to [`keep_heading_font`] inside the window and to [`restore_title_bar`] after it.
+pub fn lower_title_bar(ctx: &egui::Context) -> Option<egui::FontId> {
+    mac_style(ctx).then(|| swap_heading_font(ctx, bold(MAC_DIALOG_TITLE)))
+}
+
+/// Inside a window with a lowered title bar: headings in its contents keep their size.
+pub fn keep_heading_font(ui: &mut egui::Ui, heading: Option<&egui::FontId>) {
+    if let Some(heading) = heading {
+        ui.style_mut().text_styles.insert(egui::TextStyle::Heading, heading.clone());
+    }
+}
+
+/// Puts back the heading font [`lower_title_bar`] replaced.
+pub fn restore_title_bar(ctx: &egui::Context, heading: Option<egui::FontId>) {
+    if let Some(heading) = heading {
+        swap_heading_font(ctx, heading);
+    }
+}
+
+/// Apply tokens to egui's style, in the interface style of the context (see [`set_mac_style`]).
 pub fn apply(ctx: &egui::Context, t: &Tokens) {
+    let mac = mac_style(ctx);
+    let t = &if mac { t.with_mac_style() } else { *t };
     let mut v = if t.dark { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.chrome;
     v.window_fill = t.card;
@@ -158,6 +401,9 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     v.widgets.open.weak_bg_fill = t.pressed;
     v.window_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 18, spread: 0, color: t.shadow };
     v.popup_shadow = egui::epaint::Shadow { offset: [0, 3], blur: 12, spread: 0, color: t.shadow };
+    if mac {
+        mac_visuals(&mut v, t);
+    }
     ctx.set_visuals(v);
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
@@ -179,7 +425,68 @@ pub fn install_fonts(ctx: &egui::Context) {
 /// installed or embedded faces that draw text the interface faces lack (Hangul, Simplified
 /// Chinese, Devanagari…, #101). See [`crate::uifonts`].
 pub fn install_fonts_with(ctx: &egui::Context, extra: &[std::sync::Arc<deckcraft_fonts::FontFace>]) {
-    ctx.set_fonts(font_definitions(extra));
+    let mut defs = font_definitions(extra);
+    // The macOS style interface is set in the San Francisco faces the user installed, when there
+    // are any: they lead the interface families, and every other face stays behind them.
+    if mac_style(ctx) {
+        lead_with_san_francisco(&mut defs, &deckcraft_fonts::system_font_dirs());
+    }
+    ctx.set_fonts(defs);
+}
+
+/// The San Francisco files for the interface's regular and bold families, most preferred first:
+/// the text cut, then the display cut and, for the regular weight, the variable font.
+const SAN_FRANCISCO: [(&str, &[&str]); 2] = [
+    ("regular", &["SF-Pro-Text-Regular.otf", "SF-Pro-Display-Regular.otf", "SF-Pro.ttf"]),
+    ("bold", &["SF-Pro-Text-Semibold.otf", "SF-Pro-Text-Bold.otf", "SF-Pro-Display-Semibold.otf", "SF-Pro-Display-Bold.otf"]),
+];
+
+/// A font file larger than this is not an interface face.
+const MAX_SAN_FRANCISCO_BYTES: u64 = 64 << 20;
+
+/// Where `files` are in the font folders `dirs` or one folder below them (packages and manual
+/// installs keep a family in a folder of its own), in the order of `files`. DeckCraft never
+/// ships these faces: they are read only where the user installed them.
+pub(crate) fn installed_in(dirs: &[std::path::PathBuf], files: &[&str]) -> Vec<std::path::PathBuf> {
+    let mut folders: Vec<std::path::PathBuf> = Vec::new();
+    for dir in dirs {
+        folders.push(dir.clone());
+        let Ok(entries) = std::fs::read_dir(dir) else { continue };
+        // A font folder holds a few dozen families; the cap is against a pathological one.
+        let mut below: Vec<std::path::PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).take(4096).collect();
+        below.sort();
+        folders.extend(below);
+    }
+    let mut found = Vec::new();
+    for file in files {
+        found.extend(folders.iter().map(|f| f.join(file)).filter(|p| p.is_file()));
+    }
+    found
+}
+
+/// Puts the user's San Francisco faces found in `dirs` first in the interface families of
+/// `defs`: the regular weight in the proportional family, the semibold in the bold one. A family
+/// with no such file installed is left as it is.
+pub(crate) fn lead_with_san_francisco(defs: &mut FontDefinitions, dirs: &[std::path::PathBuf]) {
+    for (weight, files) in SAN_FRANCISCO {
+        let Some(bytes) = installed_in(dirs, files).into_iter().find_map(|p| {
+            let small = std::fs::metadata(&p).is_ok_and(|m| m.len() <= MAX_SAN_FRANCISCO_BYTES);
+            std::fs::read(&p).ok().filter(|b| small && font_parses(b))
+        }) else {
+            continue;
+        };
+        let name = format!("san-francisco-{weight}");
+        defs.font_data.insert(name.clone(), std::sync::Arc::new(FontData::from_owned(bytes)));
+        let family = if weight == "bold" { FontFamily::Name("bold".into()) } else { FontFamily::Proportional };
+        defs.families.entry(family).or_default().insert(0, name);
+    }
+}
+
+/// Whether `bytes` are a font egui can load: one it cannot parse would stop the interface from
+/// drawing at all, so such a file is passed over.
+fn font_parses(bytes: &[u8]) -> bool {
+    use skrifa::MetadataProvider as _;
+    skrifa::FontRef::from_index(bytes, 0).is_ok_and(|font| font.charmap().has_map())
 }
 
 /// The interface font definitions; see [`install_fonts_with`].

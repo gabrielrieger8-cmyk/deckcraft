@@ -10,7 +10,7 @@ use super::{
 pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let r = big_button(ui, Icon::RemoveBackground, "Remove\nBackground", enabled(app, "picture.removeBackground"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for (label, tol) in [("Remove Background", 20.0), ("Remove More (looser)", 35.0), ("Remove Less (tighter)", 10.0)] {
                 if ui.button(label).clicked() {
                     run(app, "picture.removeBackground", json!({"tolerance": tol}));
@@ -18,7 +18,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
             }
         });
         let r = big_button(ui, Icon::Corrections, "Corrections", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for b in [-0.4, -0.2, 0.0, 0.2, 0.4] {
                 if ui.button(format!("Brightness {:+}%", (b * 100.0) as i32)).clicked() {
                     run(app, "picture.adjust", json!({"brightness": b}));
@@ -32,7 +32,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
             }
         });
         let r = big_button(ui, Icon::ColorAdjust, "Color", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for s in [0.0, 0.33, 0.66, 1.0, 1.5, 2.0, 3.0] {
                 if ui.button(format!("Saturation {}%", (s * 100.0) as i32)).clicked() {
                     run(app, "picture.adjust", json!({"saturation": s}));
@@ -67,7 +67,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
             }
         });
         let r = big_button(ui, Icon::ArtisticEffects, "Artistic\nEffects", enabled(app, "picture.artisticEffect"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if ui.button("None").clicked() {
                 run(app, "picture.artisticEffect", json!({"effect": "none"}));
             }
@@ -78,7 +78,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
             }
         });
         let r = big_button(ui, Icon::Transparency, "Transparency", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for tr in [0.0, 0.15, 0.3, 0.5, 0.65, 0.8, 0.95] {
                 if ui.button(format!("{}%", (tr * 100.0) as i32)).clicked() {
                     run(app, "picture.adjust", json!({"transparency": tr}));
@@ -115,7 +115,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
         let more = widgets::drop_button(ui, "", vec2(14.0, 52.0), true);
         more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "More Picture Styles"));
         // Six to a row: the 24 styles in four rows.
-        egui::Popup::menu(&more).width(6.0 * (STYLE_TILE.x + 2.0) + 16.0).show(|ui| {
+        crate::widgets::menu(&more).width(6.0 * (STYLE_TILE.x + 2.0) + 16.0).show(|ui| {
             ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
             ui.horizontal_wrapped(|ui| {
                 if let Some(i) = tiles(ui, STYLES.len()) {
@@ -172,7 +172,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
     arrange_group(app, ui);
     group(ui, |ui| {
         let r = big_button(ui, Icon::Crop, "Crop", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             ui.label("Crop to Shape");
             if let Some(p) = shapes_gallery(ui) {
                 run(app, "shape.change", json!({"preset": p}));

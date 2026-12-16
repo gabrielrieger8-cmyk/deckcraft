@@ -67,7 +67,7 @@ pub(super) fn table_design(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "table.style", json!({"style": id}));
         }
         let more = widgets::drop_button(ui, "", vec2(14.0, 40.0), true);
-        egui::Popup::menu(&more).width(360.0).show(|ui| {
+        crate::widgets::menu(&more).width(360.0).show(|ui| {
             ui.horizontal_wrapped(|ui| {
                 for (id, label) in &styles {
                     let (r, resp) = ui.allocate_exact_size(vec2(48.0, 36.0), Sense::click());
@@ -97,7 +97,7 @@ pub(super) fn table_design(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Borders, "Borders", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             let pen = app.table_pen.clone();
             for (label, which) in [
                 ("No Border", "none"),
@@ -191,7 +191,7 @@ pub fn paint_table_style(p: &egui::Painter, r: Rect, id: &str, sc: &deckcraft_co
 pub(super) fn table_layout(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let r = big_button(ui, Icon::DeleteTable, "Delete", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             menu_item(app, ui, Icon::DeleteTable, "Delete Columns", "table.deleteColumn", json!({}));
             menu_item(app, ui, Icon::DeleteTable, "Delete Rows", "table.deleteRow", json!({}));
             menu_item(app, ui, Icon::DeleteTable, "Delete Table", "edit.delete", json!({}));

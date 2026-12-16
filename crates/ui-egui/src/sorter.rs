@@ -147,6 +147,7 @@ fn section_header(app: &mut SlideApp, ui: &mut Ui, h: &Header<'_>) -> Rect {
     let index = h.index;
     let name = h.name.to_string();
     resp.context_menu(|ui| {
+        crate::theme::in_menu(ui);
         if ui.button("Rename Section…").clicked() {
             let mut d = crate::dialogs::Dialog::new("renameSection");
             d.params = json!({"index": index, "name": name});
@@ -251,7 +252,10 @@ fn place_slides(app: &mut SlideApp, ui: &mut Ui, g: &Grid<'_>, budget: &mut u32,
                 if resp.drag_started() && app.sorter.drag.is_none() {
                     crate::thumbs::start_slide_drag(app, i);
                 }
-                resp.context_menu(|ui| crate::thumbs::slide_menu(app, ui, i));
+                resp.context_menu(|ui| {
+                    crate::theme::in_menu(ui);
+                    crate::thumbs::slide_menu(app, ui, i)
+                });
             }
         });
     }

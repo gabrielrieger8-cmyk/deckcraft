@@ -386,6 +386,7 @@ fn keys(app: &mut SlideApp, ui: &Ui, rows: &[Row], selected: &[u32], focused: u3
 
 fn context_menu(app: &mut SlideApp, resp: &egui::Response, row: &Row) {
     resp.context_menu(|ui| {
+        crate::theme::in_menu(ui);
         for (label, cmd) in [
             ("Bring to Front", "arrange.bringToFront"),
             ("Bring Forward", "arrange.bringForward"),

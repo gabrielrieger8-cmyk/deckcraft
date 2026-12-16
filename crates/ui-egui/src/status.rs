@@ -254,6 +254,7 @@ pub fn notes_pane(app: &mut SlideApp, ui: &mut Ui) {
             let mut changed: Option<String> = None;
             if app.squiggles.notes_menu.is_some() {
                 r.context_menu(|ui| {
+                    crate::theme::in_menu(ui);
                     let Some(w) = app.squiggles.notes_menu.clone() else { return };
                     let crate::squiggles::Tag::Notes { start: ls } = w.tag else { return };
                     let chars: Vec<char> = buf.chars().collect();

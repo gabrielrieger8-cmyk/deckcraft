@@ -20,7 +20,7 @@ fn photo_album_button(app: &mut SlideApp, ui: &mut Ui) {
         run(app, "insert.photoAlbum", json!({}));
     }
     if let Some(a) = arrow {
-        egui::Popup::menu(&a).show(|ui| {
+        crate::widgets::menu(&a).show(|ui| {
             menu_item(app, ui, Icon::Picture, "New Photo Album…", "insert.photoAlbum", json!({}));
             menu_item(app, ui, Icon::Picture, "Edit Photo Album…", "insert.photoAlbumEdit", json!({}));
         });
@@ -36,12 +36,12 @@ pub(super) fn insert(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "slide.new", json!({}));
         }
         if let Some(a) = arrow {
-            egui::Popup::menu(&a).width(420.0).show(|ui| layout_menu(app, ui, "slide.new"));
+            crate::widgets::menu(&a).width(420.0).show(|ui| layout_menu(app, ui, "slide.new"));
         }
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Table, "Table", enabled(app, "insert.table"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if let Some((rr, cc)) = table_grid_picker(ui) {
                 run(app, "insert.table", json!({"rows": rr, "cols": cc}));
                 ui.close();
@@ -65,16 +65,16 @@ pub(super) fn insert(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Shapes, "Shapes", enabled(app, "shape.insert"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if let Some(p) = shapes_gallery(ui) {
                 app.session.set_tool(deckcraft_engine::ToolKind::Shape { preset: p.to_string() });
             }
         });
         let r = big_button(ui, Icon::Icons, "Icons", enabled(app, "insert.icon"));
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(340.0).show(|ui| icon_library(app, ui));
+        crate::widgets::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(340.0).show(|ui| icon_library(app, ui));
         big(app, ui, Icon::SmartArt, "SmartArt", "app.dialog", json!({"id": "smartart"}));
         let r = big_button(ui, Icon::Chart, "Chart", enabled(app, "insert.chart"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for k in chart_menu_types() {
                 if k.is_none() {
                     ui.separator();
@@ -89,10 +89,10 @@ pub(super) fn insert(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Zoom, "Zoom", enabled(app, "insert.zoom"));
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(300.0).show(|ui| zoom_menu(app, ui));
+        crate::widgets::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(300.0).show(|ui| zoom_menu(app, ui));
         big(app, ui, Icon::Link, "Link", "app.dialog", json!({"id": "hyperlink"}));
         let r = big_button(ui, Icon::Action, "Action", enabled(app, "insert.actionButton"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for k in ["back", "forward", "beginning", "end", "home", "information", "return", "movie", "document", "sound", "help", "custom"] {
                 if ui.button(format!("Action Button: {k}")).clicked() {
                     run(app, "insert.actionButton", json!({"kind": k}));
@@ -112,7 +112,7 @@ pub(super) fn insert(app: &mut SlideApp, ui: &mut Ui) {
         big(app, ui, Icon::TextBox, "Text\nBox", "insert.textBox", json!({}));
         big(app, ui, Icon::HeaderFooter, "Header &\nFooter", "app.dialog", json!({"id": "headerFooter"}));
         let r = big_button(ui, Icon::WordArt, "WordArt", enabled(app, "insert.wordArt"));
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for i in 0..6 {
                 if ui.button(format!("WordArt style {}", i + 1)).clicked() {
                     run(app, "insert.wordArt", json!({"style": i}));

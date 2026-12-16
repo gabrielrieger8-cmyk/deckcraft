@@ -144,6 +144,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
             run(app, q);
         }
         r.context_menu(|ui| {
+            crate::theme::in_menu(ui);
             if ui.button("Remove from Quick Access Toolbar").clicked() {
                 let _ = command(app, &json!({"remove": q.id, "params": q.params}));
                 ui.close();
@@ -151,7 +152,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
         });
     }
     let r = crate::widgets::icon_toggle(ui, Icon::ChevronDown, "Customize Quick Access Toolbar", true, false);
-    egui::Popup::menu(&r).show(|ui| {
+    crate::widgets::menu(&r).show(|ui| {
         ui.label(egui::RichText::new("Customize Quick Access Toolbar").strong());
         for c in common() {
             let mut on = app.ui.qat.iter().any(|q| q.same(&c.id, &Value::Null));
@@ -182,6 +183,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
 /// The ribbon buttons' right-click menu: add the button to the toolbar.
 pub fn ribbon_menu(app: &mut SlideApp, r: &egui::Response, icon: Icon, label: &str, id: &str, p: &Value) {
     r.context_menu(|ui| {
+        crate::theme::in_menu(ui);
         let has = app.ui.qat.iter().any(|q| q.same(id, p));
         let text = if has { "Remove from Quick Access Toolbar" } else { "Add to Quick Access Toolbar" };
         if ui.button(text).clicked() {

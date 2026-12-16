@@ -1,4 +1,4 @@
-use super::{Align2, Icon, Rect, Sense, SlideApp, Tokens, Ui, icon_toggle, json, pos2, theme, vec2};
+use super::{Align2, Color32, Icon, Rect, Sense, SlideApp, Stroke, Tokens, Ui, icon_toggle, json, pos2, theme, vec2};
 
 pub const TITLE_H: f32 = 38.0;
 
@@ -32,7 +32,7 @@ pub(super) fn title_geometry(integrated: bool) -> (f32, f32, f32) {
 pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     let (height, left, control_h) = title_geometry(app.integrated_titlebar);
-    egui::Panel::top("title_bar").exact_size(height).frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
+    egui::Panel::top("title_bar").exact_size(height).frame(egui::Frame::NONE.fill(t.top_fill())).show(ui, |ui| {
         let rect = ui.max_rect();
         // Dragging the empty title bar moves the window.
         let drag = ui.interact(rect, ui.scope_id().with("titledrag"), Sense::click_and_drag());
@@ -64,6 +64,10 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         right.spacing_mut().item_spacing.x = 6.0;
+        if draws_close_button(t.mac, app.integrated_titlebar, crate::HOST_WINDOW) {
+            window_close_button(&mut right);
+            right.add_space(2.0);
+        }
         if icon_toggle(&mut right, Icon::Search, "Search commands (⇧⌘P)", true, false).clicked() {
             app.palette = Some((String::new(), 0));
         }
@@ -92,4 +96,42 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut Ui) {
             let _ = app.run("view.dark", json!({}));
         }
     });
+}
+
+/// Whether DeckCraft draws the window's close button itself: in the macOS style interface
+/// (`mac`), unless the system draws the window buttons (AppKit does where the title bar is
+/// `integrated`, on macOS) or there is no window to close (`host_window` is false on the web,
+/// where the app is a page in a tab or in a host's frame and the button would close nothing).
+pub(crate) fn draws_close_button(mac: bool, integrated: bool, host_window: bool) -> bool {
+    mac && !integrated && host_window
+}
+
+/// The window's close button in the macOS style interface, drawn by DeckCraft where the desktop
+/// draws none (on macOS itself AppKit draws its own window buttons): round and red, at the right
+/// end of the title bar. Its cross shows while the pointer is over it, and it goes grey while the
+/// window is in the background. Closing goes the window's usual way, so unsaved changes are asked
+/// about first.
+fn window_close_button(ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let (hit, resp) = ui.allocate_exact_size(vec2(MAC_LIGHT + 8.0, MAC_LIGHT + 8.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close window"));
+    let c = hit.center();
+    let over = resp.hovered();
+    let focused = ui.ctx().input(|i| i.viewport().focused.unwrap_or(true));
+    let idle = if t.dark { Color32::from_gray(0x5A) } else { Color32::from_gray(0xCE) };
+    let fill = if focused || over { Color32::from_rgb(0xFF, 0x5F, 0x57) } else { idle };
+    let fill = if resp.is_pointer_button_down_on() { fill.gamma_multiply(0.8) } else { fill };
+    let p = ui.painter();
+    p.circle_filled(c, MAC_LIGHT / 2.0, fill);
+    p.circle_stroke(c, MAC_LIGHT / 2.0 - 0.25, Stroke::new(0.5, Color32::from_black_alpha(if t.dark { 70 } else { 40 })));
+    if over {
+        let ink = Stroke::new(1.2, Color32::from_black_alpha(150));
+        let r = 2.4;
+        p.line_segment([c + vec2(-r, -r), c + vec2(r, r)], ink);
+        p.line_segment([c + vec2(-r, r), c + vec2(r, -r)], ink);
+    }
+    if resp.clicked() {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+    resp.on_hover_text("Close");
 }

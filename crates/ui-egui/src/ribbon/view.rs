@@ -59,7 +59,7 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
             let _ = app.run("view.zoomDialog", json!({}));
         }
         if let Some(a) = arrow {
-            egui::Popup::menu(&a).show(|ui| {
+            crate::widgets::menu(&a).show(|ui| {
                 for pct in [400, 200, 150, 100, 75, 66, 50, 33] {
                     if ui.button(format!("{pct}%")).clicked() {
                         let _ = app.run("view.zoom", json!({"percent": pct}));

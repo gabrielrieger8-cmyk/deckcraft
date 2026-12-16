@@ -59,7 +59,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()}));
         }
         let more = widgets::drop_button(ui, "", vec2(14.0, 52.0), has_sel);
-        egui::Popup::menu(&more).width(420.0).show(|ui| {
+        crate::widgets::menu(&more).width(420.0).show(|ui| {
             for (cls, label) in
                 [(AnimClass::Entrance, "Entrance"), (AnimClass::Emphasis, "Emphasis"), (AnimClass::Exit, "Exit"), (AnimClass::Path, "Motion Paths")]
             {
@@ -84,7 +84,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
         let build = cur.as_ref().map(|c| text_build_id(c.text_build));
         let build_rows = marked_options(&["asOne", "byParagraph"], build);
         let r = big_button(ui, Icon::EffectOptions, "Effect\nOptions", !effect_rows.is_empty());
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for &(o, on) in &effect_rows {
                 if ui.selectable_label(on, animation_option_label(effect, o)).clicked() {
                     run(app, "animation.options", json!({"option": o}));
@@ -106,7 +106,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
         // Every effect in one column is taller than a 1440p screen, so cap the height and scroll (#1370).
         // The menu opens under the title bar and the ribbon; keep that chrome out of the cap.
         let max_h = (r.ctx.viewport_rect().height() - 160.0).max(120.0);
-        egui::Popup::menu(&r).width(260.0).show(|ui| {
+        crate::widgets::menu(&r).width(260.0).show(|ui| {
             egui::ScrollArea::vertical().id_salt("add_animation").max_height(max_h).show(ui, |ui| {
                 for a in deckcraft_model::anim::ANIMATIONS.iter().filter(|a| a.2 != AnimClass::Media) {
                     if ui
@@ -129,7 +129,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
         });
         big(app, ui, Icon::AnimationPane, "Animation\nPane", "view.pane", json!({"pane": "animation"}));
         let r = big_button(ui, Icon::Trigger, "Trigger", cur.is_some());
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if ui.button("On Click of… (none)").clicked() {
                 run(app, "animation.timing", json!({"trigger": null}));
             }

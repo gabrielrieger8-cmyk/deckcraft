@@ -112,14 +112,14 @@ pub(super) fn shape_format(app: &mut SlideApp, ui: &mut Ui) {
     let sel = enabled(app, "shape.fill");
     group(ui, |ui| {
         let r = big_button(ui, Icon::Shapes, "Shapes", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if let Some(p) = shapes_gallery(ui) {
                 app.session.set_tool(deckcraft_engine::ToolKind::Shape { preset: p.to_string() });
             }
         });
         big(app, ui, Icon::TextBox, "Text\nBox", "insert.textBox", json!({}));
         let r = big_button(ui, Icon::EditShape, "Edit\nShape", sel);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             ui.label("Change Shape");
             if let Some(p) = shapes_gallery(ui) {
                 run(app, "shape.change", json!({"preset": p}));
@@ -134,7 +134,7 @@ pub(super) fn shape_format(app: &mut SlideApp, ui: &mut Ui) {
         });
         let can_merge = enabled(app, "shape.merge");
         let r = big_button(ui, Icon::MergeShapes, "Merge\nShapes", can_merge).on_hover_text("Merge Shapes");
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for (op, label) in deckcraft_engine::cmd::merge::OPS {
                 if ui.button(label).clicked() {
                     run(app, "shape.merge", json!({"op": op}));
@@ -145,7 +145,7 @@ pub(super) fn shape_format(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::QuickStyles, "Shape\nStyles", sel);
-        egui::Popup::menu(&r).width(330.0).show(|ui| quick_styles(app, ui));
+        crate::widgets::menu(&r).width(330.0).show(|ui| quick_styles(app, ui));
         rows(ui, |ui| {
             let (m, a) = small_button_ex(ui, Icon::ShapeFill, "Shape Fill", sel, false, true);
             if m.clicked() {
@@ -206,7 +206,7 @@ pub(super) fn shape_format(app: &mut SlideApp, ui: &mut Ui) {
                 });
             }
             let r = small_button(ui, Icon::TextEffects, "Text Effects", sel, false);
-            egui::Popup::menu(&r).width(312.0).show(|ui| {
+            crate::widgets::menu(&r).width(312.0).show(|ui| {
                 if ui.button("Shadow").clicked() {
                     run(app, "format.textShadow", json!({}));
                     ui.close();

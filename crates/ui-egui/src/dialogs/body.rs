@@ -11,7 +11,7 @@ use super::hyperlink::{hyperlink_command, hyperlink_seed_of, hyperlink_should_ap
 use super::language::selected_language;
 use super::paragraph::paragraph_dialog;
 use super::photo_album::photo_album_dialog;
-use super::preferences::{preferences_snapshot, restore_preferences};
+use super::preferences::{interface_preferences, preferences_snapshot, restore_preferences};
 use super::size_position::size_position_dialog;
 use super::slide_size::{put_slide_dim, slide_dim_points, unit_abbr};
 use super::tabs::tabs_dialog;
@@ -101,7 +101,7 @@ fn dlg_slide_size(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     let label = ui.label("Slides sized for:");
     let preset = d.get("preset", "");
-    let combo = craft_ui::ComboBox::from_id_salt("sizes").selected_text(if preset.is_empty() { "Custom" } else { &preset }).show_ui(ui, |ui| {
+    let combo = crate::widgets::combo(ui, "sizes").selected_text(if preset.is_empty() { "Custom" } else { &preset }).show_ui(ui, |ui| {
         for (label, w, h) in deckcraft_model::defaults::SLIDE_SIZES {
             if ui.selectable_label(preset == *label, *label).clicked() {
                 d.fields.insert("preset".into(), label.to_string());
@@ -149,7 +149,7 @@ fn dlg_header_footer(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.add_enabled_ui(date && automatic, |ui| {
         ui.horizontal(|ui| {
             ui.label("  Format:");
-            craft_ui::ComboBox::from_id_salt("hf-date-format").selected_text(label).width(200.0).show_ui(ui, |ui| {
+            crate::widgets::combo(ui, "hf-date-format").selected_text(label).width(200.0).show_ui(ui, |ui| {
                 for (kind, sample) in &rows {
                     if ui.selectable_label(fmt == *kind, sample).clicked() {
                         d.fields.insert("dateFormat".into(), (*kind).to_string());
@@ -264,7 +264,7 @@ fn dlg_setup_show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let chosen = d.fields.entry("custom".into()).or_insert_with(|| sh.custom_show.clone().unwrap_or_default()).clone();
     let field = ui.label("Slides");
     let label = if chosen.is_empty() { "All slides".to_string() } else { chosen.clone() };
-    let combo = craft_ui::ComboBox::from_id_salt("setup_custom").selected_text(label).show_ui(ui, |ui| {
+    let combo = crate::widgets::combo(ui, "setup_custom").selected_text(label).show_ui(ui, |ui| {
         if ui.selectable_label(chosen.is_empty(), "All slides").clicked() {
             d.fields.insert("custom".into(), String::new());
         }
@@ -285,6 +285,52 @@ fn dlg_setup_show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ok || cancel
 }
 
+/// How a "save the changes?" prompt was answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaveAnswer {
+    DontSave,
+    Cancel,
+    Save,
+}
+
+/// The answer buttons of a "save the changes?" prompt, and the one chosen (Enter is Save). Don't
+/// Save sits at the left and Save and Cancel at the right; in the macOS style interface the three
+/// are centred in the dialog, as an alert's buttons are there.
+fn save_answers(ui: &mut Ui) -> Option<SaveAnswer> {
+    let t = Tokens::get(ui.ctx());
+    let dont = |ui: &mut Ui| ui.add(egui::Button::new("Don't Save").min_size(vec2(84.0, 24.0))).clicked();
+    let cancel = |ui: &mut Ui| ui.add(egui::Button::new("Cancel").min_size(vec2(72.0, 24.0))).clicked();
+    let save = |ui: &mut Ui| {
+        let save = ui.add(egui::Button::new(egui::RichText::new("Save").color(t.accent_text)).fill(t.accent).min_size(vec2(72.0, 24.0)));
+        save.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter))
+    };
+    let mut answer = None;
+    ui.horizontal(|ui| {
+        if t.mac {
+            let gap = ui.spacing().item_spacing.x;
+            ui.add_space(((ui.available_width() - (84.0 + 72.0 + 72.0 + 2.0 * gap)) / 2.0).max(0.0));
+            for (which, clicked) in [(SaveAnswer::DontSave, dont(ui)), (SaveAnswer::Cancel, cancel(ui)), (SaveAnswer::Save, save(ui))] {
+                if clicked && answer.is_none() {
+                    answer = Some(which);
+                }
+            }
+            return;
+        }
+        if dont(ui) {
+            answer = Some(SaveAnswer::DontSave);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if save(ui) {
+                answer = Some(SaveAnswer::Save);
+            }
+            if cancel(ui) {
+                answer = Some(SaveAnswer::Cancel);
+            }
+        });
+    });
+    answer
+}
+
 fn dlg_quit(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
     let names: Vec<String> = app.session.documents().iter().filter(|d| d.is_dirty()).map(|d| d.title()).collect();
     if names.is_empty() {
@@ -296,30 +342,22 @@ fn dlg_quit(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
     ui.label(egui::RichText::new(format!("Do you want to save the changes you made to {what}?")).strong());
     ui.label("Your changes will be lost if you don't save them.");
     ui.add_space(8.0);
-    let mut done = false;
-    ui.horizontal(|ui| {
-        let t = Tokens::get(ui.ctx());
-        if ui.add(egui::Button::new("Don't Save").min_size(vec2(84.0, 24.0))).clicked() {
+    match save_answers(ui) {
+        Some(SaveAnswer::DontSave) => {
             let _ = app.session.execute("file.recovery.discard", &json!({}));
             app.quit_confirmed = true;
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-            done = true;
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let save = ui.add(egui::Button::new(egui::RichText::new("Save").color(t.accent_text)).fill(t.accent).min_size(vec2(72.0, 24.0)));
-            if save.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                if app.save_all() {
-                    app.quit_confirmed = true;
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-                done = true;
+        Some(SaveAnswer::Save) => {
+            if app.save_all() {
+                app.quit_confirmed = true;
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            if ui.add(egui::Button::new("Cancel").min_size(vec2(72.0, 24.0))).clicked() {
-                done = true;
-            }
-        });
-    });
-    done
+        }
+        Some(SaveAnswer::Cancel) => {}
+        None => return false,
+    }
+    true
 }
 
 fn dlg_close(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
@@ -328,31 +366,21 @@ fn dlg_close(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
     ui.label(egui::RichText::new(format!("Do you want to save the changes you made to “{name}”?")).strong());
     ui.label("Your changes will be lost if you don't save them.");
     ui.add_space(8.0);
-    let mut done = false;
-    ui.horizontal(|ui| {
-        let t = Tokens::get(ui.ctx());
-        if ui.add(egui::Button::new("Don't Save").min_size(vec2(84.0, 24.0))).clicked() {
-            run(app, "file.close", json!({}));
-            done = true;
+    match save_answers(ui) {
+        Some(SaveAnswer::DontSave) => run(app, "file.close", json!({})),
+        Some(SaveAnswer::Save) => {
+            app.save();
+            // In the browser a save is a download: the presentation stays "unsaved". A page
+            // that keeps the files saves it for real, so a failed save keeps it open.
+            let web = app.services.pick_save.is_none() && app.services.download.is_some() && app.services.host_save.is_none();
+            if web || app.session.active().is_some_and(|d| !d.is_dirty()) {
+                run(app, "file.close", json!({}));
+            }
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let save = ui.add(egui::Button::new(egui::RichText::new("Save").color(t.accent_text)).fill(t.accent).min_size(vec2(72.0, 24.0)));
-            if save.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                app.save();
-                // In the browser a save is a download: the presentation stays "unsaved". A page
-                // that keeps the files saves it for real, so a failed save keeps it open.
-                let web = app.services.pick_save.is_none() && app.services.download.is_some() && app.services.host_save.is_none();
-                if web || app.session.active().is_some_and(|d| !d.is_dirty()) {
-                    run(app, "file.close", json!({}));
-                }
-                done = true;
-            }
-            if ui.add(egui::Button::new("Cancel").min_size(vec2(72.0, 24.0))).clicked() {
-                done = true;
-            }
-        });
-    });
-    done
+        Some(SaveAnswer::Cancel) => {}
+        None => return false,
+    }
+    true
 }
 
 fn dlg_comment(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
@@ -428,7 +456,7 @@ fn dlg_bullets(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let color = d.get("color", "");
     ui.horizontal(|ui| {
         let field = ui.add_sized(vec2(120.0, 20.0), egui::Label::new("Color:"));
-        let combo = craft_ui::ComboBox::from_id_salt("bullet-color")
+        let combo = crate::widgets::combo(ui, "bullet-color")
             .selected_text(colors.iter().find(|c| c.0 == color).map_or("Automatic", |c| c.1))
             .show_ui(ui, |ui| {
                 for (k, l) in colors {
@@ -535,7 +563,7 @@ fn dlg_action(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ];
         let shown = targets.iter().find(|t| t.0 == kind).map_or("Next Slide", |t| t.1);
         ui.add_enabled_ui(hyperlink, |ui| {
-            let combo = craft_ui::ComboBox::from_id_salt("action-target").selected_text(shown).show_ui(ui, |ui| {
+            let combo = crate::widgets::combo(ui, "action-target").selected_text(shown).show_ui(ui, |ui| {
                 for (k, l) in targets {
                     if ui.selectable_label(kind == k, l).clicked() {
                         d.fields.insert("kind".into(), k.into());
@@ -729,7 +757,7 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let field = ui.label("Print layout:");
-            let combo = craft_ui::ComboBox::from_id_salt("pdf_layout")
+            let combo = crate::widgets::combo(ui, "pdf_layout")
                 .selected_text(match pdf_layout.as_str() {
                     "notes" => "Notes Pages",
                     "h1" => "Handouts (1 slide per page)",
@@ -814,7 +842,7 @@ fn dlg_replace_fonts(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let mut to = d.get("to", "");
     egui::Grid::new("replace_fonts").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
         let field = ui.label("Replace:");
-        let combo = craft_ui::ComboBox::from_id_salt("rf_from").width(240.0).selected_text(from.clone()).show_ui(ui, |ui| {
+        let combo = crate::widgets::combo(ui, "rf_from").width(240.0).selected_text(from.clone()).show_ui(ui, |ui| {
             for f in &used {
                 ui.selectable_value(&mut from, f.clone(), f);
             }
@@ -1365,6 +1393,7 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         }
         d.fields.remove("uiScale");
     }
+    interface_preferences(app, ui);
     // PowerPoint takes the unit from the system's measurement setting; DeckCraft asks here.
     ui.horizontal(|ui| {
         ui.label("Measurement units:");

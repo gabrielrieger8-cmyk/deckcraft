@@ -55,6 +55,8 @@ use slide_show::{record, slide_show};
 use smartart::smartart_design;
 pub use table::paint_table_style;
 use table::{table_design, table_layout};
+#[cfg(test)]
+pub(crate) use title_bar::draws_close_button;
 pub use title_bar::{MAC_CONTENT_LEFT, MAC_TITLE_BAR, TITLE_H, title_bar};
 #[cfg(test)]
 use title_bar::{MAC_LIGHT, MAC_LIGHT_PITCH, MAC_LIGHTS_LEFT, title_geometry};
@@ -127,7 +129,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
         app.ui.tab = "Home".into();
     }
     let h = 28.0 + if app.ui.ribbon_collapsed { 4.0 } else { RIBBON_H + 20.0 };
-    egui::Panel::top("ribbon").exact_size(h).frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
+    egui::Panel::top("ribbon").exact_size(h).frame(egui::Frame::NONE.fill(t.top_fill())).show(ui, |ui| {
         let rect = ui.max_rect();
         // Tabs. File comes first and opens the File tab's full-window view (Backstage), as in
         // PowerPoint.

@@ -8,6 +8,7 @@ pub(super) fn context_menu(app: &mut SlideApp, resp: &egui::Response) {
         app.session.tool.edit_vertex = Some((path, index));
     }
     resp.context_menu(|ui| {
+        crate::theme::in_menu(ui);
         let editing = app.session.active().and_then(|d| app.session.tool.editing_points(d).and_then(|id| d.shape(id).cloned()));
         if let Some(sh) = editing {
             edit_points_menu(app, ui, &sh);

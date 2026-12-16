@@ -67,8 +67,10 @@ impl Bridge {
     /// with downloads), or a parent on another origin.
     pub fn detect(canvas: &web_sys::HtmlCanvasElement) -> Option<Self> {
         let host = Host::connect(APP, canvas)?;
-        // An opaque origin (a file:// page in some browsers) can't be a postMessage target.
-        if host.mode() == craft_web_host::Mode::Parent && web_sys::window()?.location().origin().ok()? == "null" {
+        // An opaque origin (a file:// page in some browsers) can't be a postMessage target, unless
+        // the host named its own origin with `&hostOrigin=` (a sandboxed iframe on another origin):
+        // the messages then go to that origin, not to this page's.
+        if host.mode() == craft_web_host::Mode::Parent && host.named_origin().is_none() && web_sys::window()?.location().origin().ok()? == "null" {
             return None;
         }
         Some(Self { host: Rc::new(host), opened: Rc::default() })

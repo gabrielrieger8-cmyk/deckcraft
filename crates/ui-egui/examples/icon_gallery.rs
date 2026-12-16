@@ -5,7 +5,8 @@
 //! ```
 //!
 //! Each cell shows the icon at 32 pt, at 16 pt, and disabled at 16 pt, with its name underneath.
-//! An optional second argument filters icons by name substring.
+//! An optional second argument filters icons by name substring. `--mac` anywhere draws the icons
+//! of the macOS style interface.
 
 use deckcraft_ui_egui::icons::{self, Icon};
 use egui::{Align2, Color32, FontId, Rect, pos2, vec2};
@@ -22,7 +23,8 @@ struct Theme {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
+    let mac = std::env::args().any(|a| a == "--mac");
+    let mut args = std::env::args().skip(1).filter(|a| a != "--mac");
     let out = args.next().unwrap_or_else(|| "icon_gallery.png".to_owned());
     let filter = args.next();
     let list: Vec<Icon> = Icon::ALL.iter().copied().filter(|i| filter.as_deref().is_none_or(|f| i.name().contains(f))).collect();
@@ -37,6 +39,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut harness =
         egui_kittest::Harness::builder().with_size(vec2(width, panel_h * themes.len() as f32)).with_pixels_per_point(2.0).wgpu().build_ui(|ui| {
+            deckcraft_ui_egui::theme::set_mac_style(ui.ctx(), mac);
+            deckcraft_ui_egui::theme::set_mac_icons(ui.ctx(), mac);
             let painter = ui.painter();
             for (ti, theme) in themes.iter().enumerate() {
                 let top = ti as f32 * panel_h;

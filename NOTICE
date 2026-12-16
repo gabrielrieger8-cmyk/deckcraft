@@ -71,6 +71,11 @@ list (author, source, license) is in ATTRIBUTION.md.
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+- Tabler Icons outlines embedded as polylines in crates/ui-egui/src/icons/tabler.rs (the macOS
+  style icons, a preference), release 3.52.0, https://github.com/tabler/tabler-icons, converted
+  by tools/tabler-icons/generate.py. MIT License, Copyright (c) 2020-2026 Paweł Kuna; the licence
+  text (the same MIT terms as above) is in tools/tabler-icons/LICENSE.
+
 Code dependencies
 
 - symphonia (audio decoding for MP3, AAC, ALAC, FLAC, Vorbis, WAV, AIFF, CAF) is used unmodified

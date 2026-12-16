@@ -8,8 +8,25 @@ impl SlideApp {
         if (ctx.zoom_factor() - scale).abs() > 1e-3 {
             ctx.set_zoom_factor(scale);
         }
+        // The macOS style interface changes the visuals and, where the user installed the San
+        // Francisco faces, the interface fonts: both are installed again when it is switched.
+        if theme::mac_style(ctx) != self.ui.mac_style {
+            theme::set_mac_style(ctx, self.ui.mac_style);
+            self.restyle = true;
+        }
+        theme::set_mac_icons(ctx, self.ui.mac_icons);
+        if self.styled && self.fonts_mac != self.ui.mac_style {
+            self.styled = false;
+        }
+        // The title area is translucent only where the window can show what is behind it.
+        let glass = (self.ui.glass_top && self.translucent_window).then_some(self.ui.glass_opacity);
+        if theme::glass_alpha(ctx) != theme::glass_alpha_of(glass) {
+            theme::set_glass(ctx, glass);
+            ctx.request_repaint();
+        }
         if !self.styled {
             theme::install_fonts_with(ctx, &self.ui_fonts.faces);
+            self.fonts_mac = self.ui.mac_style;
             self.styled = true;
             self.restyle = true;
             // Font definitions take effect at the next pass boundary. Do not paint a language

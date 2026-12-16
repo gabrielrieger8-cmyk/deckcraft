@@ -14,7 +14,7 @@ fn clipboard_group(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "edit.paste", json!({}));
         }
         if let Some(a) = arrow {
-            egui::Popup::menu(&a).show(|ui| {
+            crate::widgets::menu(&a).show(|ui| {
                 if ui.button("Paste").clicked() {
                     run(app, "edit.paste", json!({}));
                 }
@@ -104,7 +104,7 @@ fn slides_group(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "slide.new", json!({}));
         }
         if let Some(a) = arrow {
-            egui::Popup::menu(&a).width(420.0).show(|ui| new_slide_menu(app, ui));
+            crate::widgets::menu(&a).width(420.0).show(|ui| new_slide_menu(app, ui));
         }
         rows(ui, |ui| {
             let (main, arrow) = small_button_ex(ui, Icon::Layout, "Layout", enabled(app, "slide.layout"), false, true);
@@ -219,7 +219,7 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 toggle(app, ui, Icon::Superscript, "Superscript", "format.superscript", b("superscript"));
                 toggle(app, ui, Icon::Subscript, "Subscript", "format.subscript", b("subscript"));
                 let r = icon_toggle(ui, Icon::CharSpacing, "Character Spacing", en, false);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::widgets::menu(&r).show(|ui| {
                     for (label, pt) in [("Very Tight", -3.0), ("Tight", -1.5), ("Normal", 0.0), ("Loose", 3.0), ("Very Loose", 6.0)] {
                         if ui.button(label).clicked() {
                             run(app, "format.spacing", json!({"pt": pt}));
@@ -227,7 +227,7 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     }
                 });
                 let r = icon_toggle(ui, Icon::ChangeCase, "Change Case", en, false);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::widgets::menu(&r).show(|ui| {
                     for (label, mode) in [
                         ("Sentence case.", "sentence"),
                         ("lowercase", "lower"),
@@ -280,7 +280,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     run(app, "format.bullets", json!({}));
                 }
                 if let Some(a) = a {
-                    egui::Popup::menu(&a).show(|ui| {
+                    crate::widgets::menu(&a).show(|ui| {
                         if ui.button("None").clicked() {
                             run(app, "format.bullets", json!({"on": false}));
                         }
@@ -302,7 +302,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     run(app, "format.numbering", json!({}));
                 }
                 if let Some(a) = a {
-                    egui::Popup::menu(&a).show(|ui| {
+                    crate::widgets::menu(&a).show(|ui| {
                         if ui.button("None").clicked() {
                             run(app, "format.numbering", json!({"on": false}));
                         }
@@ -330,7 +330,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 toggle(app, ui, Icon::DecreaseIndent, "Decrease List Level", "format.outdent", false);
                 toggle(app, ui, Icon::IncreaseIndent, "Increase List Level", "format.indent", false);
                 let r = icon_toggle(ui, Icon::LineSpacing, "Line Spacing", en, false);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::widgets::menu(&r).show(|ui| {
                     for v in [1.0, 1.5, 2.0, 2.5, 3.0] {
                         if ui.button(format!("{v:.1}")).clicked() {
                             run(app, "format.lineSpacing", json!({"lines": v}));
@@ -344,7 +344,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     }
                 });
                 let r = icon_toggle(ui, Icon::Columns, "Columns", en, false);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::widgets::menu(&r).show(|ui| {
                     for n in 1..=3 {
                         if ui.button(format!("{n} Column{}", if n > 1 { "s" } else { "" })).clicked() {
                             run(app, "format.columns", json!({"count": n, "spacing": 18}));
@@ -364,7 +364,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 toggle(app, ui, Icon::AlignRight, "Align Right", "format.alignRight", al == "r");
                 toggle(app, ui, Icon::Justify, "Justify", "format.justify", al == "just");
                 let r = icon_toggle(ui, Icon::TextDirection, "Text Direction", en, false);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::widgets::menu(&r).show(|ui| {
                     for (l, d) in [
                         ("Horizontal", "horizontal"),
                         ("Rotate all text 90°", "rotate90"),
@@ -377,7 +377,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     }
                 });
                 let r = icon_toggle(ui, Icon::AlignText, "Align Text", en, false);
-                egui::Popup::menu(&r).show(|ui| {
+                crate::widgets::menu(&r).show(|ui| {
                     for (l, a) in [("Top", "top"), ("Middle", "middle"), ("Bottom", "bottom")] {
                         if ui.button(l).clicked() {
                             run(app, "format.anchor", json!({"anchor": a}));
@@ -385,7 +385,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     }
                 });
                 let r = icon_toggle(ui, Icon::SmartArt, "Convert to SmartArt", enabled(app, "smartArt.fromText"), false);
-                egui::Popup::menu(&r).show(|ui| smartart_gallery(app, ui, "smartArt.fromText", json!({}), "", ("", ""), None));
+                crate::widgets::menu(&r).show(|ui| smartart_gallery(app, ui, "smartArt.fromText", json!({}), "", ("", ""), None));
                 if ui.add_enabled(en, egui::Button::new("Paragraph…").min_size(vec2(88.0, 22.0))).on_hover_text("Paragraph").clicked() {
                     run(app, "format.paragraphDialog", json!({}));
                 }
@@ -399,7 +399,7 @@ fn drawing_group(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let en = enabled(app, "shape.insert");
         let r = big_button(ui, Icon::Shapes, "Shapes", en).on_hover_text("Shapes");
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if let Some(p) = shapes_gallery(ui) {
                 app.session.set_tool(deckcraft_engine::ToolKind::Shape { preset: p.to_string() });
             }
@@ -407,9 +407,9 @@ fn drawing_group(app: &mut SlideApp, ui: &mut Ui) {
         big(app, ui, Icon::TextBox, "Text Box", "insert.textBox", json!({}));
         let sel = enabled(app, "shape.fill");
         let r = big_button(ui, Icon::Arrange, "Arrange", sel);
-        egui::Popup::menu(&r).show(|ui| arrange_menu(app, ui));
+        crate::widgets::menu(&r).show(|ui| arrange_menu(app, ui));
         let r = big_button(ui, Icon::QuickStyles, "Quick\nStyles", sel);
-        egui::Popup::menu(&r).width(330.0).show(|ui| quick_styles(app, ui));
+        crate::widgets::menu(&r).width(330.0).show(|ui| quick_styles(app, ui));
         rows(ui, |ui| {
             let sc = scheme(app);
             let (m, a) = small_button_ex(ui, Icon::ShapeFill, "Shape Fill", sel, false, true);

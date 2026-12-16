@@ -71,6 +71,9 @@ pub(super) struct Pen<'a> {
     pub(super) sw: f32,
     pub(super) ink: Color32,
     pub(super) dis: bool,
+    /// The macOS style interface: the drawing in the ink colour alone. Accents become ink (a
+    /// tint keeps its lightness), and a mark on a solid fill contrasts with the ink.
+    pub(super) mono: bool,
 }
 
 pub(super) fn rad(deg: f32) -> f32 {
@@ -230,7 +233,7 @@ impl Pen<'_> {
         match c {
             C::Ink(a) => self.ink.gamma_multiply(a * dim),
             C::Acc(col, a) => {
-                if self.dis {
+                if self.dis || self.mono {
                     self.ink.gamma_multiply(a * dim)
                 } else {
                     col.gamma_multiply(a)
@@ -240,6 +243,10 @@ impl Pen<'_> {
                 if self.dis {
                     // Glyphs on solid fills stay legible as a darker mark.
                     self.ink.gamma_multiply(0.6)
+                } else if self.mono {
+                    // The fill under the mark is the ink: the mark takes the other end.
+                    let [r, g, b, _] = self.ink.to_array();
+                    if u32::from(r) + u32::from(g) + u32::from(b) > 382 { DARK } else { Color32::WHITE }
                 } else {
                     Color32::WHITE
                 }

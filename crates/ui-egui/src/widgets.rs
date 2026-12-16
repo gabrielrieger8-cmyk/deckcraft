@@ -11,9 +11,30 @@ use crate::theme::{self, Tokens};
 /// Height of the ribbon's content area.
 pub const RIBBON_H: f32 = 66.0;
 
+/// Whether `r` is the highlighted row of a macOS style menu: the row under the pointer there is
+/// filled with the system blue and its text and icon are white (see [`ink`]).
+fn mac_hot(ui: &Ui, r: &Response) -> bool {
+    (r.sense.senses_click() || r.sense.senses_drag()) && ui.is_enabled() && (r.hovered() || r.is_pointer_button_down_on()) && theme::mac_menu_row(ui)
+}
+
+/// The colour of a row's text and icon: the theme's, or white on the highlight of a macOS style
+/// menu (see [`mac_hot`]).
+fn ink(ui: &Ui, r: &Response, enabled: bool, t: &Tokens) -> Color32 {
+    if !enabled {
+        t.text_faint
+    } else if mac_hot(ui, r) {
+        theme::ON_MAC_HIGHLIGHT
+    } else {
+        t.text
+    }
+}
+
 fn bg(ui: &Ui, r: &Response, selected: bool, t: &Tokens) -> Option<Color32> {
     if !r.sense.senses_click() && !r.sense.senses_drag() {
         return None;
+    }
+    if mac_hot(ui, r) {
+        return Some(theme::MAC_HIGHLIGHT);
     }
     if selected {
         Some(t.selected)
@@ -183,14 +204,35 @@ pub fn small_button_named(
     {
         painter.rect_filled(Rect::from_min_max(pos2(rect.max.x - arrow_w, rect.min.y), rect.max), CornerRadius::same(4), c);
     }
-    icons::paint(&painter, Rect::from_center_size(pos2(rect.min.x + 12.0, rect.center().y), vec2(17.0, 17.0)), icon, t.text, !enabled);
+    let col = ink(ui, &main_resp, enabled, &t);
+    icons::paint(
+        &painter,
+        Rect::from_center_size(pos2(rect.min.x + 12.0, rect.center().y), vec2(17.0, 17.0)),
+        icon,
+        if enabled { col } else { t.text },
+        !enabled,
+    );
     if !label.is_empty() {
-        painter.text(pos2(rect.min.x + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, if enabled { t.text } else { t.text_faint });
+        painter.text(pos2(rect.min.x + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, col);
     }
     if split {
-        chevron(&painter, pos2(rect.max.x - 6.0, rect.center().y), 2.8, t.text_dim);
+        let arrow_col = arrow_resp.as_ref().filter(|a| mac_hot(ui, a)).map_or(t.text_dim, |_| theme::ON_MAC_HIGHLIGHT);
+        chevron(&painter, pos2(rect.max.x - 6.0, rect.center().y), 2.8, arrow_col);
     }
     (if split { main_resp } else { resp }, arrow_resp)
+}
+
+/// The menu that drops from `anchor`: egui's, in the interface's menu style (the macOS style
+/// interface has its own, see [`theme::mac_menu_style`]). Submenus follow it. Every menu and
+/// pop-up list is made here, so they all look alike.
+pub fn menu(anchor: &Response) -> egui::Popup<'_> {
+    egui::Popup::menu(anchor).style(theme::menu_style_for(&anchor.ctx))
+}
+
+/// A combo box in the interface's menu style (see [`menu`]).
+pub fn combo<'a>(ui: &Ui, id_salt: impl egui::AsIdSalt) -> craft_ui::ComboBox<'a> {
+    let combo = craft_ui::ComboBox::from_id_salt(id_salt);
+    if theme::mac_style(ui.ctx()) { combo.popup_style(egui::style::StyleModifier::from(theme::mac_menu_style)) } else { combo }
 }
 
 /// Open one menu from either half of a split control that has no separate main action.
@@ -220,7 +262,7 @@ pub fn split_popup<'a>(main: &'a Response, arrow: &'a Response) -> egui::Popup<'
         }
         data.get_temp::<egui::Id>(key).unwrap_or(main.id)
     });
-    egui::Popup::menu(main).id(id).anchor(main.rect.union(arrow.rect)).anchor_widget(anchor).open_memory(toggle)
+    crate::widgets::menu(main).id(id).anchor(main.rect.union(arrow.rect)).anchor_widget(anchor).open_memory(toggle)
 }
 
 /// A dropdown-only split whose menu contains a colour grid, retaining the Eyedropper hand-back.
@@ -253,10 +295,12 @@ pub fn check_item(ui: &mut Ui, label: &str, enabled: bool, on: bool) -> Response
     if let Some(c) = bg(ui, &resp, false, &t) {
         painter.rect_filled(rect, CornerRadius::same(4), c);
     }
+    let col = ink(ui, &resp, enabled, &t);
     if on {
-        icons::paint(&painter, Rect::from_center_size(pos2(rect.min.x + 12.0, rect.center().y), vec2(17.0, 17.0)), Icon::Check, t.text, !enabled);
+        let check = Rect::from_center_size(pos2(rect.min.x + 12.0, rect.center().y), vec2(17.0, 17.0));
+        icons::paint(&painter, check, Icon::Check, if enabled { col } else { t.text }, !enabled);
     }
-    painter.text(pos2(rect.min.x + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, if enabled { t.text } else { t.text_faint });
+    painter.text(pos2(rect.min.x + 24.0, rect.center().y), Align2::LEFT_CENTER, label, font, col);
     resp
 }
 
@@ -268,7 +312,7 @@ pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool, on: bool) 
     if let Some(c) = bg(ui, &resp, on, &t) {
         painter.rect_filled(rect, CornerRadius::same(4), c);
     }
-    icons::paint(&painter, rect.shrink(3.0), icon, t.text, !enabled);
+    icons::paint(&painter, rect.shrink(3.0), icon, if enabled { ink(ui, &resp, true, &t) } else { t.text }, !enabled);
     // Named for screen readers (and tests) by its tooltip.
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tip));
     resp.on_hover_text(tip)
@@ -356,7 +400,7 @@ pub fn dropdown(ui: &mut Ui, label: &str, current: &str, width: f32, enabled: bo
         current_text_value: (!current.is_empty()).then(|| current.to_string()),
         ..egui::WidgetInfo::labeled(egui::Role::ComboBox, enabled, label)
     });
-    egui::Popup::menu(&resp).width(width.max(140.0)).show(|ui| {
+    crate::widgets::menu(&resp).width(width.max(140.0)).show(|ui| {
         egui::ScrollArea::vertical().max_height(360.0).show(ui, add_items);
     });
     resp
@@ -366,7 +410,7 @@ pub fn dropdown(ui: &mut Ui, label: &str, current: &str, width: f32, enabled: bo
 /// (egui menus close on any click inside). Picking a colour closes it (`color_grid` calls
 /// `ui.close()`); other buttons in it must close it themselves.
 pub fn color_popup(button: &Response) -> egui::Popup<'_> {
-    let mut popup = egui::Popup::menu(button).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let mut popup = crate::widgets::menu(button).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
     // A colour the Eyedropper took for this menu: open it so `color_grid` hands the colour back.
     if crate::eyedropper::result_waits_for(&button.ctx, button.id) {
         popup = popup.open_memory(egui::SetOpenCommand::Bool(true));

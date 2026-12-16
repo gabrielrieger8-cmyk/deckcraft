@@ -77,7 +77,7 @@ pub(super) fn arrange_group(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "arrange.bringForward", json!({}));
         }
         if let Some(a) = a {
-            egui::Popup::menu(&a).show(|ui| {
+            crate::widgets::menu(&a).show(|ui| {
                 menu_item(app, ui, Icon::BringForward, "Bring Forward", "arrange.bringForward", json!({}));
                 menu_item(app, ui, Icon::BringToFront, "Bring to Front", "arrange.bringToFront", json!({}));
             });
@@ -87,21 +87,21 @@ pub(super) fn arrange_group(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "arrange.sendBackward", json!({}));
         }
         if let Some(a) = a {
-            egui::Popup::menu(&a).show(|ui| {
+            crate::widgets::menu(&a).show(|ui| {
                 menu_item(app, ui, Icon::SendBackward, "Send Backward", "arrange.sendBackward", json!({}));
                 menu_item(app, ui, Icon::SendToBack, "Send to Back", "arrange.sendToBack", json!({}));
             });
         }
         big(app, ui, Icon::SelectionPane, "Selection\nPane", "view.pane", json!({"pane": "selection"}));
         let r = big_button(ui, Icon::AlignObjects, "Align", sel);
-        egui::Popup::menu(&r).show(|ui| align_menu(app, ui));
+        crate::widgets::menu(&r).show(|ui| align_menu(app, ui));
         rows(ui, |ui| {
             let (main, arrow) = small_button_ex(ui, Icon::Group, "Group", sel, false, true);
             if main.clicked() {
                 run(app, "arrange.group", json!({}));
             }
             if let Some(arrow) = arrow {
-                egui::Popup::menu(&arrow).show(|ui| {
+                crate::widgets::menu(&arrow).show(|ui| {
                     menu_item(app, ui, Icon::Group, "Group", "arrange.group", json!({}));
                     menu_item(app, ui, Icon::Ungroup, "Ungroup", "arrange.ungroup", json!({}));
                     menu_item(app, ui, Icon::Group, "Regroup", "arrange.regroup", json!({}));
@@ -112,7 +112,7 @@ pub(super) fn arrange_group(app: &mut SlideApp, ui: &mut Ui) {
                 run(app, "arrange.rotateRight", json!({}));
             }
             if let Some(arrow) = arrow {
-                egui::Popup::menu(&arrow).show(|ui| {
+                crate::widgets::menu(&arrow).show(|ui| {
                     menu_item(app, ui, Icon::RotateRight, "Rotate Right 90°", "arrange.rotateRight", json!({}));
                     menu_item(app, ui, Icon::RotateLeft, "Rotate Left 90°", "arrange.rotateLeft", json!({}));
                     menu_item(app, ui, Icon::FlipV, "Flip Vertical", "arrange.flipVertical", json!({}));

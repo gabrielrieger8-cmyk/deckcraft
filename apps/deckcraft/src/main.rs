@@ -49,6 +49,11 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.0.ui(ui);
     }
+    /// A window with a transparent surface starts each frame clear, so only what the interface
+    /// paints translucent lets the desktop through; any other window keeps eframe's colour.
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        if self.0.translucent_window { [0.0; 4] } else { egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180).to_normalized_gamma_f32() }
+    }
     fn on_exit(&mut self) {
         save_prefs(&self.0);
         // The window is closing for good: a ready update's helper starts now and installs it once
@@ -95,6 +100,15 @@ fn load_prefs(app: &mut SlideApp) {
     if let Some(prefs) = prefs {
         app.session.prefs = prefs;
     }
+}
+
+/// Whether the saved settings ask for the translucent title area (false when there are none, or
+/// with `DECKCRAFT_NO_PREFS`).
+fn glass_top_saved() -> bool {
+    if std::env::var_os("DECKCRAFT_NO_PREFS").is_some() {
+        return false;
+    }
+    config_dir().and_then(|dir| deckcraft_ui_egui::settings::load(&dir).0).is_some_and(|ui| ui.glass_top)
 }
 
 fn save_prefs(app: &SlideApp) {
@@ -250,6 +264,12 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     options.viewport = options.viewport.with_app_id(APP_ID);
+    // The translucent title area needs a window with a transparent surface, which is chosen when
+    // the window is created: the preference is read once, here, before the app exists.
+    let translucent_window = glass_top_saved();
+    if translucent_window {
+        options.viewport = options.viewport.with_transparent(true);
+    }
     if let Some(icon) = app_icon() {
         options.viewport = options.viewport.with_icon(icon);
     }
@@ -297,6 +317,7 @@ fn main() -> eframe::Result {
                 app.services.displays = Some(Box::new(move || display_count(&window)));
             }
             load_prefs(&mut app);
+            app.translucent_window = translucent_window;
             app.enable_update_checks();
             // AutoRecover: reopen what a previous run left unsaved, then keep it current.
             if std::env::var_os("DECKCRAFT_NO_RECOVERY").is_none() {

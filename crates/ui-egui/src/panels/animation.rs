@@ -145,6 +145,7 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "edit.select", json!({"ids": [a.shape.0]}));
         }
         resp.context_menu(|ui| {
+            crate::theme::in_menu(ui);
             for (l, v) in [("Start On Click", "onClick"), ("Start With Previous", "withPrevious"), ("Start After Previous", "afterPrevious")] {
                 if ui.button(l).clicked() {
                     run(app, "animation.timing", json!({"index": i, "start": v}));

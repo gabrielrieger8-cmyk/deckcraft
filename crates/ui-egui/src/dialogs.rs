@@ -83,7 +83,9 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
     let Some(mut d) = app.dialog.take() else { return };
     let mut open = true;
     let mut close = false;
-    let mut window = egui::Window::new(title(&d.id))
+    // The macOS style interface: a title at a label's size in a lower title bar.
+    let heading = theme::lower_title_bar(ctx);
+    let mut window = egui::Window::new(theme::dialog_title(ctx, title(&d.id)))
         .id(egui::Id::unique(("dialog", d.id.clone())))
         .collapsible(false)
         .resizable(false)
@@ -97,6 +99,7 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
         window = window.default_size(vec2(460.0, 320.0)).min_width(420.0).min_height(300.0);
     }
     window.show(ctx, |ui| {
+        theme::keep_heading_font(ui, heading.as_ref());
         ui.set_min_width(match d.id.as_str() {
             "themeColors" => 700.0,
             "themeFonts" => 400.0,
@@ -109,6 +112,7 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
         }
         close = body(app, ui, &mut d);
     });
+    theme::restore_title_bar(ctx, heading);
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if open && !close && !escape {
         app.dialog = Some(d);
@@ -262,7 +266,7 @@ fn color_label(v: &Value) -> String {
 fn choice(ui: &mut Ui, d: &mut Dialog, salt: &str, name: &str, key: &str, choices: &[(&str, &str)]) {
     let cur = d.get(key, "");
     let label = choices.iter().find(|(v, _)| *v == cur).map(|(_, l)| *l).unwrap_or(cur.as_str());
-    let combo = craft_ui::ComboBox::from_id_salt(salt).selected_text(label).width(140.0).show_ui(ui, |ui| {
+    let combo = crate::widgets::combo(ui, salt).selected_text(label).width(140.0).show_ui(ui, |ui| {
         for (v, l) in choices {
             if ui.selectable_label(cur == *v, *l).clicked() {
                 d.fields.insert((*key).into(), (*v).into());

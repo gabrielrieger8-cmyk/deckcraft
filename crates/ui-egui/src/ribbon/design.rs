@@ -58,7 +58,7 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let r = big_button(ui, Icon::Colors, "Colors", true);
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Colors"));
-        egui::Popup::menu(&r).width(240.0).show(|ui| {
+        crate::widgets::menu(&r).width(240.0).show(|ui| {
             for cs in deckcraft_model::theme::builtin_color_schemes() {
                 ui.horizontal(|ui| {
                     let (rect, resp) = ui.allocate_exact_size(vec2(220.0, 20.0), Sense::click());
@@ -85,7 +85,7 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
         });
         let r = big_button(ui, Icon::Fonts, "Fonts", true);
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Fonts"));
-        egui::Popup::menu(&r).width(220.0).show(|ui| {
+        crate::widgets::menu(&r).width(220.0).show(|ui| {
             for fs in deckcraft_model::theme::builtin_font_schemes() {
                 if ui.button(format!("{}\n   {} / {}", fs.name, fs.major.latin, fs.minor.latin)).clicked() {
                     run(app, "design.fonts", json!({"name": fs.name}));
@@ -99,7 +99,7 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
         });
         let r = big_button(ui, Icon::ShapeEffects, "Effects", true);
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Effects"));
-        egui::Popup::menu(&r).width(180.0).show(|ui| {
+        crate::widgets::menu(&r).width(180.0).show(|ui| {
             for fs in deckcraft_model::theme::builtin_format_schemes() {
                 if ui.button(&fs.name).clicked() {
                     run(app, "design.effects", json!({"name": fs.name}));
@@ -108,7 +108,7 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
             }
         });
         let r = big_button(ui, Icon::BackgroundStyles, "Background\nStyles", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             egui::Grid::new("bgstyles").show(ui, |ui| {
                 let sc = scheme(app);
                 for i in 1..=12 {
@@ -142,7 +142,7 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::SlideSize, "Slide\nSize", true);
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             if ui.button("Standard (4:3)").clicked() {
                 run(app, "design.slideSize", json!({"preset": "standard"}));
             }

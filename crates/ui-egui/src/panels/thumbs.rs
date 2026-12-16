@@ -168,6 +168,7 @@ fn list(app: &mut SlideApp, ui: &mut Ui) {
                 t.text_dim,
             );
             resp.context_menu(|ui| {
+                crate::theme::in_menu(ui);
                 if ui.button("Rename Section…").clicked() {
                     let mut d = crate::dialogs::Dialog::new("renameSection");
                     d.params = json!({"index": si, "name": sec.name});
@@ -263,7 +264,10 @@ fn list(app: &mut SlideApp, ui: &mut Ui) {
         if resp.drag_started() {
             start_slide_drag(app, i);
         }
-        resp.context_menu(|ui| slide_menu(app, ui, i));
+        resp.context_menu(|ui| {
+            crate::theme::in_menu(ui);
+            slide_menu(app, ui, i)
+        });
     }
     if need_more {
         ui.ctx().request_repaint();

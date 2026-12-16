@@ -24,6 +24,7 @@ mod playback;
 pub(crate) use clipboard::{OBJECTS_MARKER, system_clipboard_text};
 #[cfg(test)]
 pub(crate) use files::web_image_files;
+pub(crate) use input::{base_line_scroll_speed, wheel_flick_scale};
 pub use keys::key_name;
 
 /// How long a transient status message stays visible.
@@ -80,6 +81,10 @@ impl SlideApp {
             canvas_region: None,
             palette: None,
             integrated_titlebar: false,
+            translucent_window: false,
+            wheel_pace: Default::default(),
+            touch_scrolled: None,
+            fonts_mac: false,
             backstage: None,
             pending_urls: vec![],
             print_previews: files::PrintPreviews::default(),

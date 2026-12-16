@@ -159,6 +159,50 @@ impl SlideApp {
                 self.ui.brightness = if on { theme::Brightness::Dark } else { theme::Brightness::Light };
                 self.restyle = true;
             }
+            "view.macStyle" => {
+                self.ui.mac_style = self.flag(p, self.ui.mac_style);
+                return Ok(json!({"on": self.ui.mac_style}));
+            }
+            "view.macIcons" => {
+                self.ui.mac_icons = self.flag(p, self.ui.mac_icons);
+                return Ok(json!({"on": self.ui.mac_icons}));
+            }
+            "view.glassTop" => {
+                // `{"opacity": 80}` alone sets the tint and leaves the switch as it is.
+                if let Some(raw) = p.get("opacity") {
+                    self.ui.glass_opacity =
+                        raw.as_f64().and_then(crate::clamp_glass_opacity).ok_or("`opacity` must be a number of percent (40–100)")?;
+                }
+                if p.get("on").is_some() || p.get("opacity").is_none() {
+                    self.ui.glass_top = self.flag(p, self.ui.glass_top);
+                }
+                // `active`: whether this window shows it now (it was created translucent).
+                return Ok(json!({
+                    "on": self.ui.glass_top,
+                    "opacity": self.ui.glass_opacity,
+                    "active": self.ui.glass_top && self.translucent_window,
+                }));
+            }
+            "options.wheelSpeed" => {
+                // `{"percent": 50}`: half the toolkit's wheel step.
+                let v = p
+                    .get("percent")
+                    .and_then(Value::as_f64)
+                    .and_then(crate::clamp_wheel_speed)
+                    .ok_or_else(|| format!("missing `percent` ({}–{})", crate::WHEEL_SPEED_MIN, crate::WHEEL_SPEED_MAX))?;
+                self.ui.wheel_speed = v;
+                return Ok(json!({"percent": v}));
+            }
+            "options.wheelAcceleration" => {
+                // `{"gain": 6}`: the fastest wheel turn scrolls six times as far; 1 turns it off.
+                let v = p
+                    .get("gain")
+                    .and_then(Value::as_f64)
+                    .and_then(crate::clamp_wheel_acceleration)
+                    .ok_or_else(|| format!("missing `gain` (1–{}; 1 = off)", crate::WHEEL_ACCELERATION_MAX))?;
+                self.ui.wheel_acceleration = v;
+                return Ok(json!({"gain": v}));
+            }
             "view.grayscale" => self.ui.grayscale = self.flag(p, self.ui.grayscale),
             "view.newWindow" => return doc_window::command(self, p),
             "show.start" => {

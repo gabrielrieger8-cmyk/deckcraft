@@ -39,7 +39,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
             run(app, "transition.set", json!({"kind": x.0}));
         }
         let more = widgets::drop_button(ui, "", vec2(14.0, 52.0), true);
-        egui::Popup::menu(&more).width(480.0).show(|ui| {
+        crate::widgets::menu(&more).width(480.0).show(|ui| {
             for cat in ["Subtle", "Exciting", "Dynamic Content"] {
                 ui.label(egui::RichText::new(cat).font(theme::bold(12.0)));
                 ui.horizontal_wrapped(|ui| {
@@ -62,7 +62,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
         let selected = cur.as_ref().map(|t| t.option.as_str());
         let rows = transition_effect_rows(&kind, selected);
         let r = big_button(ui, Icon::EffectOptions, "Effect\nOptions", !rows.is_empty());
-        egui::Popup::menu(&r).show(|ui| {
+        crate::widgets::menu(&r).show(|ui| {
             for &(o, on) in &rows {
                 if ui.selectable_label(on, deckcraft_model::anim::transition_option_label(&kind, o)).clicked() {
                     run(app, "transition.options", json!({"option": o}));
@@ -82,7 +82,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
                     .and_then(|t| t.sound)
                     .and_then(|m| app.session.active().and_then(|d| d.doc.media(m).map(|i| i.name.trim_end_matches(".wav").to_string())))
                     .unwrap_or_else(|| if stop { "[Stop Previous Sound]".into() } else { "[No Sound]".into() });
-                let combo = craft_ui::ComboBox::from_id_salt("transition_sound").width(140.0).selected_text(name).show_ui(ui, |ui| {
+                let combo = crate::widgets::combo(ui, "transition_sound").width(140.0).selected_text(name).show_ui(ui, |ui| {
                     let none = cur.as_ref().is_none_or(|t| t.sound.is_none() && !t.stop_sound);
                     if ui.selectable_label(none, "[No Sound]").clicked() {
                         run(app, "transition.sound", json!({"none": true}));
